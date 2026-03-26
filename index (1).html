@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Horarios</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #ffffff; --bg2: #f5f5f4; --bg3: #eeece8;
+      --txt: #1a1a1a; --txt2: #6b6b6b; --txt3: #999;
+      --bdr: rgba(0,0,0,0.12); --bdr2: rgba(0,0,0,0.22);
+      --rmd: 8px; --rlg: 12px;
+      --day: #E6F1FB; --day-t: #0C447C; --day-b: #185FA5;
+      --night: #3C3489; --night-t: #CECBF6; --night-b: #7F77DD;
+      --free: #F1EFE8; --free-t: #5F5E5A; --free-b: #B4B2A9;
+      --pur-bg: #EEEDFE; --pur-t: #3C3489;
+      --grn-bg: #EAF3DE; --grn-t: #3B6D11;
+      --amb-bg: #FAEEDA; --amb-t: #854F0B;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:#1e1e1e; --bg2:#2a2a2a; --bg3:#333;
+        --txt:#f0f0f0; --txt2:#a0a0a0; --txt3:#666;
+        --bdr:rgba(255,255,255,0.1); --bdr2:rgba(255,255,255,0.2);
+        --day:#0C447C; --day-t:#B5D4F4; --day-b:#378ADD;
+        --night:#EEEDFE; --night-t:#3C3489; --night-b:#7F77DD;
+        --free:#444441; --free-t:#D3D1C7; --free-b:#888780;
+        --pur-bg:#26215C; --pur-t:#CECBF6;
+        --grn-bg:#173404; --grn-t:#C0DD97;
+        --amb-bg:#412402; --amb-t:#FAC775;
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--txt); min-height: 100vh; }
+    header { background: var(--bg); border-bottom: 0.5px solid var(--bdr); padding: 0 1.5rem; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; gap: 10px; }
+    .logo { font-size: 16px; font-weight: 500; white-space: nowrap; }
+    .logo span { color: var(--pur-t); }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1.25rem; }
+    button { cursor: pointer; font-family: inherit; font-size: 13px; }
+    .btn { background: var(--bg); border: 0.5px solid var(--bdr2); border-radius: var(--rmd); padding: 7px 14px; color: var(--txt); transition: background .15s; white-space: nowrap; }
+    .btn:hover { background: var(--bg2); }
+    .btn-primary { background: #3C3489; color: #CECBF6; border: none; border-radius: var(--rmd); padding: 7px 16px; white-space: nowrap; }
+    .btn-primary:hover { background: #534AB7; }
+    .btn-green { background: var(--grn-bg); color: var(--grn-t); border: none; border-radius: var(--rmd); padding: 7px 14px; white-space: nowrap; }
+    .btn-green:hover { opacity: .85; }
+    .btn-amber { background: var(--amb-bg); color: var(--amb-t); border: none; border-radius: var(--rmd); padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+    .btn-amber:hover { opacity: .85; }
+    .btn-danger { background: #FCEBEB; color: #A32D2D; border: none; border-radius: var(--rmd); padding: 5px 10px; font-size: 12px; }
+    .btn-danger:hover { opacity: .8; }
+    .save-ind { font-size: 12px; color: var(--txt2); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-ok { background: #639922; } .dot-saving { background: #BA7517; }
+    .hrs-cfg { display: flex; gap: 16px; align-items: center; background: var(--bg); border: 0.5px solid var(--bdr); border-radius: var(--rmd); padding: 9px 14px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .hrs-cfg label { font-size: 13px; color: var(--txt2); display: flex; align-items: center; gap: 7px; }
+    .hrs-cfg input[type=number] { width: 52px; padding: 4px 7px; border: 0.5px solid var(--bdr2); border-radius: var(--rmd); background: var(--bg2); color: var(--txt); font-size: 13px; font-family: inherit; }
+    .pill { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; }
+    .pill-day { background: var(--day); color: var(--day-t); }
+    .pill-night { background: var(--night); color: var(--night-t); }
+    .pill-free { background: var(--free); color: var(--free-t); }
+    .stats-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 1.25rem; }
+    .stat-card { background: var(--bg); border: 0.5px solid var(--bdr); border-radius: var(--rmd); padding: 11px 13px; }
+    .stat-lbl { font-size: 11px; color: var(--txt2); margin-bottom: 3px; }
+    .stat-val { font-size: 22px; font-weight: 500; }
+    .tabs { display: flex; border: 0.5px solid var(--bdr); border-radius: var(--rmd); overflow: hidden; margin-bottom: 1.25rem; background: var(--bg); }
+    .tab { flex: 1; text-align: center; padding: 9px 6px; font-size: 13px; color: var(--txt2); background: transparent; border: none; cursor: pointer; }
+    .tab.active { background: var(--bg2); color: var(--txt); font-weight: 500; }
+    .section { display: none; } .section.active { display: block; }
+    .week-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .week-nav-l { display: flex; align-items: center; gap: 7px; }
+    #weekLabel { font-size: 13px; color: var(--txt2); min-width: 190px; text-align: center; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--txt2); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+    .grid-wrap { overflow-x: auto; }
+    .grid-row { display: grid; gap: 4px; margin-bottom: 4px; min-width: 520px; align-items: center; }
+    .day-col { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 0; }
+    .day-name { font-size: 10px; font-weight: 500; color: var(--txt2); text-transform: uppercase; }
+    .day-num { font-size: 13px; font-weight: 500; color: var(--txt); }
+    .cell-name { font-size: 12px; color: var(--txt2); padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .shift-cell { border-radius: 6px; padding: 4px 2px; text-align: center; font-size: 11px; font-weight: 500; cursor: pointer; border: 1.5px solid transparent; min-height: 40px; display: flex; align-items: center; justify-content: center; user-select: none; transition: opacity .12s; }
+    .shift-cell:hover { opacity: .75; }
+    .s-day { background: var(--day); color: var(--day-t); border-color: var(--day-b); }
+    .s-night { background: var(--night); color: var(--night-t); border-color: var(--night-b); }
+    .s-free { background: var(--free); color: var(--free-t); border-color: var(--free-b); }
+    .grid-hint { margin-top: 8px; font-size: 11px; color: var(--txt3); }
+    .month-sel { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; }
+    .mbtn { font-size: 12px; padding: 5px 13px; border-radius: 20px; background: var(--bg); border: 0.5px solid var(--bdr); color: var(--txt2); cursor: pointer; }
+    .mbtn.active { background: var(--pur-bg); color: var(--pur-t); border-color: #7F77DD; }
+    .worker-card { background: var(--bg); border: 0.5px solid var(--bdr); border-radius: var(--rlg); padding: 13px 15px; margin-bottom: 10px; }
+    .worker-top { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+    .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--pur-bg); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: var(--pur-t); flex-shrink: 0; }
+    .worker-info { flex: 1; min-width: 120px; }
+    .worker-name { font-size: 14px; font-weight: 500; color: var(--txt); }
+    .worker-role { font-size: 12px; color: var(--txt2); margin-top: 1px; }
+    .worker-pattern { font-size: 11px; color: var(--txt3); margin-top: 2px; }
+    .monthly-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 0.5px solid var(--bdr); }
+    .ms { background: var(--bg2); border-radius: var(--rmd); padding: 8px 10px; }
+    .ms-lbl { font-size: 11px; color: var(--txt2); }
+    .ms-val { font-size: 17px; font-weight: 500; }
+    .ms-sub { font-size: 11px; color: var(--txt2); }
+    .bar-wrap { margin-top: 10px; }
+    .bar-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--txt2); margin-bottom: 3px; }
+    .bar-track { height: 6px; border-radius: 3px; background: var(--night); overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--day); }
+    .team-box { background: var(--bg2); border-radius: var(--rmd); padding: 13px 15px; margin-top: 1rem; }
+    .team-lbl { font-size: 12px; color: var(--txt2); margin-bottom: 9px; }
+    .team-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+    .tg-lbl { font-size: 11px; color: var(--txt2); }
+    .tg-val { font-size: 20px; font-weight: 500; }
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.42); z-index: 200; align-items: flex-start; justify-content: center; padding: 2rem 1rem; overflow-y: auto; }
+    .overlay.open { display: flex; }
+    .modal { background: var(--bg); border-radius: var(--rlg); border: 0.5px solid var(--bdr); padding: 1.5rem; width: 420px; max-width: 100%; margin: auto; }
+    .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 1rem; color: var(--txt); }
+    .form-group { margin-bottom: 11px; }
+    .form-label { font-size: 12px; color: var(--txt2); margin-bottom: 4px; display: block; }
+    .form-group input[type=text], .form-group input[type=number], .form-group select {
+      width: 100%; border-radius: var(--rmd); border: 0.5px solid var(--bdr2);
+      background: var(--bg2); color: var(--txt); font-family: inherit; font-size: 14px; padding: 7px 10px;
+    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; }
+    .inline-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pattern-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; max-height: 320px; overflow-y: auto; }
+    .pattern-opt { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1.5px solid var(--bdr); border-radius: var(--rmd); cursor: pointer; transition: all .15s; }
+    .pattern-opt:hover { background: var(--bg2); }
+    .pattern-opt.selected { border-color: #7F77DD; background: var(--pur-bg); }
+    .pattern-opt-info { flex: 1; }
+    .pattern-opt-name { font-size: 13px; font-weight: 500; color: var(--txt); }
+    .pattern-opt-desc { font-size: 11px; color: var(--txt2); margin-top: 1px; }
+    .pattern-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 20px; }
+    .sep { border: none; border-top: 0.5px solid var(--bdr); margin: 1rem 0; }
+    .section-title { font-size: 13px; font-weight: 500; color: var(--txt2); margin-bottom: 8px; }
+    .cycle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pattern-manage { background: var(--bg2); border-radius: var(--rmd); padding: 4px 12px; margin-bottom: 1rem; }
+    .pattern-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 0.5px solid var(--bdr); }
+    .pattern-row:last-child { border-bottom: none; }
+    .pr-name { font-size: 13px; font-weight: 500; color: var(--txt); flex: 1; }
+    .pr-desc { font-size: 11px; color: var(--txt2); }
+    @media (max-width: 600px) {
+      .stats-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      header { height: auto; padding: 10px 1rem; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Horarios <span>Pro</span></div>
+  <div class="header-right">
+    <div class="save-ind" id="saveInd"><span class="dot dot-ok"></span>Guardado</div>
+    <button class="btn-green" onclick="openPatterns()">⚙ Turnos</button>
+    <button class="btn" onclick="openAddWorker()">+ Trabajador</button>
+    <button class="btn-primary" onclick="exportCSV()">Exportar CSV</button>
+  </div>
+</header>
+
+<main>
+  <div class="hrs-cfg">
+    <span style="font-size:13px;font-weight:500;margin-right:4px;">Horas por turno:</span>
+    <label><span class="pill pill-day">Día</span> <input type="number" id="hrDay" value="9" min="1" max="14"> hrs</label>
+    <label><span class="pill pill-night">Noche</span> <input type="number" id="hrNight" value="9" min="1" max="14"> hrs</label>
+  </div>
+
+  <div class="stats-row" id="statsRow"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('schedule',this)">Horario semanal</button>
+    <button class="tab" onclick="switchTab('monthly',this)">Resumen mensual</button>
+    <button class="tab" onclick="switchTab('workers',this)">Trabajadores</button>
+  </div>
+
+  <div class="section active" id="schedule">
+    <div class="week-nav">
+      <div class="week-nav-l">
+        <button class="btn" onclick="changeWeek(-1)">‹</button>
+        <span id="weekLabel"></span>
+        <button class="btn" onclick="changeWeek(1)">›</button>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--day);border:1.5px solid var(--day-b)"></div>Día</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--night);border:1.5px solid var(--night-b)"></div>Noche</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--free);border:1.5px solid var(--free-b)"></div>Libre</div>
+      </div>
+    </div>
+    <div class="grid-wrap"><div id="scheduleGrid"></div></div>
+    <div class="grid-hint">Clic en celda para cambiar turno · Los cambios se guardan automáticamente</div>
+  </div>
+
+  <div class="section" id="monthly">
+    <div class="month-sel" id="monthSel"></div>
+    <div id="monthlyTable"></div>
+  </div>
+
+  <div class="section" id="workers">
+    <div id="workerList"></div>
+  </div>
+</main>
+
+<!-- Modal agregar trabajador -->
+<div class="overlay" id="ovWorker" onclick="if(event.target===this)closeOverlay('ovWorker')">
+  <div class="modal">
+    <div class="modal-title">Nuevo trabajador</div>
+    <div class="inline-row">
+      <div class="form-group">
+        <label class="form-label">Nombre completo</label>
+        <input type="text" id="wName" placeholder="Ej: Juan González">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cargo</label>
+        <select id="wRole">
+          <option>Cajero</option><option>Repositor</option><option>Supervisor</option>
+          <option>Seguridad</option><option>Limpieza</option><option>Operario</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Turno predeterminado</label>
+      <div class="pattern-list" id="patternPickerWorker"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeOverlay('ovWorker')">Cancelar</button>
+      <button class="btn-primary" onclick="addWorker()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal gestionar turnos -->
+<div class="overlay" id="ovPatterns" onclick="if(event.target===this)closeOverlay('ovPatterns')">
+  <div class="modal">
+    <div class="modal-title">Turnos predeterminados</div>
+    <div class="section-title">Turnos existentes</div>
+    <div id="patternManageList" class="pattern-manage"></div>
+    <hr class="sep">
+    <div class="section-title">Crear turno personalizado</div>
+    <div class="form-group">
+      <label class="form-label">Nombre del turno</label>
+      <input type="text" id="ptName" placeholder="Ej: Turno minería 4×4">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descripción</label>
+      <input type="text" id="ptDesc" placeholder="Ej: 4 días trabajados, 4 días libres">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ciclo (secuencia que se repite desde el día 1 del mes)</label>
+      <div class="cycle-grid">
+        <div class="form-group"><label class="form-label">Días ☀ día</label><input type="number" id="cyDay" value="4" min="0" max="30"></div>
+        <div class="form-group"><label class="form-label">Días libres (bloque 1)</label><input type="number" id="cyFree1" value="4" min="0" max="30"></div>
+        <div class="form-group"><label class="form-label">Días ☾ noche</label><input type="number" id="cyNight" value="0" min="0" max="30"></div>
+        <div class="form-group"><label class="form-label">Días libres (bloque 2)</label><input type="number" id="cyFree2" value="0" min="0" max="30"></div>
+      </div>
+      <div id="cyclePreview" style="font-size:12px;color:var(--txt2);padding:6px 4px;"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeOverlay('ovPatterns')">Cerrar</button>
+      <button class="btn-primary" onclick="saveNewPattern()">Guardar turno</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal asignar turno -->
+<div class="overlay" id="ovAssign" onclick="if(event.target===this)closeOverlay('ovAssign')">
+  <div class="modal">
+    <div class="modal-title" id="assignTitle">Asignar turno</div>
+    <p style="font-size:12px;color:var(--txt2);margin-bottom:10px;">El ciclo inicia el día 1 del mes y se aplica a todos los meses.</p>
+    <div class="pattern-list" id="patternPickerAssign"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeOverlay('ovAssign')">Cancelar</button>
+      <button class="btn-primary" onclick="applyPattern()">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS_SHORT = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const SHIFTS = ['day','night','free'];
+const SL = { day:'Día ☀', night:'Noche ☾', free:'Libre' };
+const SC = { day:'s-day', night:'s-night', free:'s-free' };
+const KEY = 'horarios_v3';
+const WPM = 4; const MC = 3;
+const BASE_MONTH = 2; const BASE_YEAR = 2026;
+
+const BUILTIN = [
+  { id:'none', name:'Sin turno', desc:'Asignar días manualmente', cycle:[] },
+  { id:'20x10', name:'20×10', desc:'10 días · 10 noches · 10 libres',
+    cycle:[...Array(10).fill('day'),...Array(10).fill('night'),...Array(10).fill('free')] },
+  { id:'7x7', name:'7×7', desc:'7 día · 7 libre · 7 noche · 7 libre',
+    cycle:[...Array(7).fill('day'),...Array(7).fill('free'),...Array(7).fill('night'),...Array(7).fill('free')] },
+  { id:'5x2', name:'5×2 Semana clásica', desc:'5 días trabajados · 2 libres',
+    cycle:[...Array(5).fill('day'),...Array(2).fill('free')] },
+  { id:'4x4', name:'4×4 Minería', desc:'4 días trabajados · 4 días libres',
+    cycle:[...Array(4).fill('day'),...Array(4).fill('free')] },
+  { id:'6x1', name:'6×1 Comercio', desc:'6 días trabajados · 1 libre',
+    cycle:[...Array(6).fill('day'),...Array(1).fill('free')] },
+];
+
+let state = { workers:[], schedules:{}, hrDay:9, hrNight:9, customPatterns:[] };
+let currentWeek=0, currentMonth=0;
+let assigningWid=null, selPatId='none', selAssignPatId='none';
+
+const allPatterns = () => [...BUILTIN, ...(state.customPatterns||[])];
+const getPattern  = id => allPatterns().find(p=>p.id===id) || BUILTIN[0];
+
+function buildFromPattern(pattern, month) {
+  if(!pattern||!pattern.cycle||!pattern.cycle.length) return null;
+  const cycle=pattern.cycle, len=cycle.length;
+  const daysInMonth=new Date(BASE_YEAR, BASE_MONTH+month+1, 0).getDate();
+  const weeks=[];
+  for(let w=0;w<WPM;w++){
+    weeks.push(DAYS_SHORT.map((_,d)=>{
+      const idx=w*7+d;
+      return idx<daysInMonth ? cycle[idx%len] : 'free';
+    }));
+  }
+  return weeks;
+}
+
+function applyPatternToWorker(wid, patId) {
+  const pattern=getPattern(patId);
+  if(!state.schedules[wid]) state.schedules[wid]={};
+  for(let m=0;m<MC;m++){
+    const weeks=buildFromPattern(pattern,m);
+    for(let w=0;w<WPM;w++){
+      state.schedules[wid][`${m}_${w}`] = weeks ? weeks[w] :
+        DAYS_SHORT.map((_,i)=>i>=5?'free':Math.random()>.45?'day':'night');
+    }
+  }
+}
+
+function loadState(){
+  try{ const r=localStorage.getItem(KEY); if(r) state=JSON.parse(r); else initDefault(); }
+  catch(e){ initDefault(); }
+  document.getElementById('hrDay').value=state.hrDay||9;
+  document.getElementById('hrNight').value=state.hrNight||9;
+  document.getElementById('hrDay').addEventListener('change',saveHours);
+  document.getElementById('hrNight').addEventListener('change',saveHours);
+}
+
+function saveState(){
+  setSaving();
+  try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){}
+  setTimeout(setSaved,600);
+}
+function setSaving(){ document.getElementById('saveInd').innerHTML='<span class="dot dot-saving"></span>Guardando...'; }
+function setSaved(){ document.getElementById('saveInd').innerHTML='<span class="dot dot-ok"></span>Guardado'; }
+
+function saveHours(){
+  state.hrDay=parseInt(document.getElementById('hrDay').value)||9;
+  state.hrNight=parseInt(document.getElementById('hrNight').value)||9;
+  saveState(); renderAll();
+}
+
+function initDefault(){
+  state={ workers:[
+    {id:1,name:'Ana García',role:'Cajero',avatar:'AG',patternId:'5x2'},
+    {id:2,name:'Luis Pérez',role:'Repositor',avatar:'LP',patternId:'4x4'},
+    {id:3,name:'María López',role:'Supervisor',avatar:'ML',patternId:'none'},
+    {id:4,name:'Carlos Ruiz',role:'Seguridad',avatar:'CR',patternId:'20x10'},
+  ], schedules:{}, hrDay:9, hrNight:9, customPatterns:[] };
+  state.workers.forEach(w=>applyPatternToWorker(w.id,w.patternId));
+}
+
+function getSchedule(wid,month,week){ return state.schedules[wid]?.[`${month}_${week}`]||DAYS_SHORT.map(()=>'free'); }
+
+function getDayNumbers(month,week){
+  return DAYS_SHORT.map((_,i)=>{
+    const d=new Date(BASE_YEAR,BASE_MONTH+month,1+week*7+i);
+    return d.getMonth()===BASE_MONTH+month ? d.getDate() : null;
+  });
+}
+
+function getWeekRange(month,week){
+  const s=new Date(BASE_YEAR,BASE_MONTH+month,1+week*7);
+  const e=new Date(s); e.setDate(e.getDate()+6);
+  const fmt=d=>d.toLocaleDateString('es-CL',{day:'2-digit',month:'short'});
+  return `Sem ${week+1} · ${fmt(s)} – ${fmt(e)}`;
+}
+
+function switchTab(name,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='monthly') renderMonthly();
+  if(name==='workers') renderWorkers();
+}
+
+function changeWeek(d){ currentWeek=Math.max(0,Math.min(MC*WPM-1,currentWeek+d)); renderAll(); }
+
+function cycleShift(wid,day){
+  const month=Math.floor(currentWeek/WPM), week=currentWeek%WPM, key=`${month}_${week}`;
+  if(!state.schedules[wid]) state.schedules[wid]={};
+  if(!state.schedules[wid][key]) state.schedules[wid][key]=DAYS_SHORT.map(()=>'free');
+  const cur=state.schedules[wid][key][day];
+  state.schedules[wid][key][day]=SHIFTS[(SHIFTS.indexOf(cur)+1)%SHIFTS.length];
+  saveState(); renderAll();
+}
+
+function getMonthlyStats(wid,month){
+  let days=0,nights=0,free=0;
+  for(let w=0;w<WPM;w++) getSchedule(wid,month,w).forEach(s=>{ if(s==='day')days++; else if(s==='night')nights++; else free++; });
+  return{days,nights,free,hrs:days*(state.hrDay||9)+nights*(state.hrNight||9)};
+}
+
+function renderStats(){
+  const month=Math.floor(currentWeek/WPM), week=currentWeek%WPM;
+  let td=0,tn=0,tf=0;
+  state.workers.forEach(w=>getSchedule(w.id,month,week).forEach(s=>{ if(s==='day')td++; else if(s==='night')tn++; else tf++; }));
+  document.getElementById('statsRow').innerHTML=`
+    <div class="stat-card"><div class="stat-lbl">Turnos día</div><div class="stat-val" style="color:var(--day-t)">${td}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Turnos noche</div><div class="stat-val" style="color:#534AB7">${tn}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Días libres</div><div class="stat-val" style="color:var(--free-t)">${tf}</div></div>
+    <div class="stat-card"><div class="stat-lbl">Horas esta semana</div><div class="stat-val">${td*(state.hrDay||9)+tn*(state.hrNight||9)}</div></div>`;
+}
+
+function renderSchedule(){
+  const month=Math.floor(currentWeek/WPM), week=currentWeek%WPM;
+  const dayNums=getDayNumbers(month,week);
+  document.getElementById('weekLabel').textContent=`${MONTHS_ES[BASE_MONTH+month]} · ${getWeekRange(month,week)}`;
+  const cols=`116px ${DAYS_SHORT.map(()=>'1fr').join(' ')}`;
+  let html=`<div class="grid-row" style="grid-template-columns:${cols};">
+    <div></div>
+    ${DAYS_SHORT.map((d,i)=>`<div class="day-col">
+      <span class="day-name">${d}</span>
+      <span class="day-num" style="${dayNums[i]===null?'color:var(--txt3)':''}">${dayNums[i]!==null?dayNums[i]:'—'}</span>
+    </div>`).join('')}
+  </div>`;
+  state.workers.forEach(w=>{
+    const sch=getSchedule(w.id,month,week);
+    html+=`<div class="grid-row" style="grid-template-columns:${cols};">
+      <div class="cell-name" title="${w.name}">${w.name.split(' ')[0]}</div>
+      ${sch.map((s,i)=>`<div class="shift-cell ${SC[s]}" onclick="cycleShift(${w.id},${i})" title="${DAYS_SHORT[i]}${dayNums[i]?' '+dayNums[i]:''} · ${SL[s]}">${SL[s]}</div>`).join('')}
+    </div>`;
+  });
+  document.getElementById('scheduleGrid').innerHTML=html;
+}
+
+function renderMonthly(){
+  document.getElementById('monthSel').innerHTML=
+    MONTHS_ES.slice(BASE_MONTH,BASE_MONTH+MC).map((m,i)=>
+      `<button class="mbtn ${i===currentMonth?'active':''}" onclick="setMonth(${i})">${m}</button>`
+    ).join('');
+  const mName=MONTHS_ES[BASE_MONTH+currentMonth];
+  let html=`<div style="font-size:13px;color:var(--txt2);margin-bottom:12px;">Resumen de ${mName} ${BASE_YEAR}</div>`;
+  state.workers.forEach(w=>{
+    const ms=getMonthlyStats(w.id,currentMonth);
+    const tot=ms.days+ms.nights, pct=tot>0?Math.round(ms.days/tot*100):50;
+    const pat=getPattern(w.patternId||'none');
+    html+=`<div class="worker-card">
+      <div class="worker-top">
+        <div class="avatar">${w.avatar}</div>
+        <div class="worker-info">
+          <div class="worker-name">${w.name}</div>
+          <div class="worker-role">${w.role}</div>
+          <div class="worker-pattern">Turno: ${pat.name}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:22px;font-weight:500">${ms.hrs} hrs</div>
+          <div style="font-size:11px;color:var(--txt2)">${tot} días trabajados</div>
+        </div>
+      </div>
+      <div class="monthly-grid">
+        <div class="ms"><div class="ms-lbl">Turnos día</div><div class="ms-val" style="color:var(--day-t)">${ms.days}</div><div class="ms-sub">${ms.days*(state.hrDay||9)} hrs</div></div>
+        <div class="ms"><div class="ms-lbl">Turnos noche</div><div class="ms-val" style="color:#534AB7">${ms.nights}</div><div class="ms-sub">${ms.nights*(state.hrNight||9)} hrs</div></div>
+        <div class="ms"><div class="ms-lbl">Días libres</div><div class="ms-val" style="color:var(--free-t)">${ms.free}</div><div class="ms-sub">${Math.round(ms.free/28*100)}% del mes</div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-labels"><span>Día ${pct}%</span><span>Noche ${100-pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+  });
+  const tot=state.workers.reduce((a,w)=>{ const ms=getMonthlyStats(w.id,currentMonth); a.hrs+=ms.hrs; a.n+=ms.nights; return a; },{hrs:0,n:0});
+  html+=`<div class="team-box">
+    <div class="team-lbl">Totales del equipo · ${mName} ${BASE_YEAR}</div>
+    <div class="team-grid">
+      <div><div class="tg-lbl">Total hrs equipo</div><div class="tg-val">${tot.hrs}</div></div>
+      <div><div class="tg-lbl">Promedio hrs/persona</div><div class="tg-val">${state.workers.length?Math.round(tot.hrs/state.workers.length):0}</div></div>
+      <div><div class="tg-lbl">Turnos noche totales</div><div class="tg-val">${tot.n}</div></div>
+    </div>
+  </div>`;
+  document.getElementById('monthlyTable').innerHTML=html;
+}
+
+function setMonth(m){ currentMonth=m; renderMonthly(); }
+
+function renderWorkers(){
+  document.getElementById('workerList').innerHTML=state.workers.map(w=>{
+    const ms=getMonthlyStats(w.id,currentMonth), pat=getPattern(w.patternId||'none');
+    return `<div class="worker-card">
+      <div class="worker-top">
+        <div class="avatar">${w.avatar}</div>
+        <div class="worker-info">
+          <div class="worker-name">${w.name}</div>
+          <div class="worker-role">${w.role}</div>
+          <div class="worker-pattern">Turno: ${pat.name} · ${pat.desc}</div>
+        </div>
+        <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+          <span class="pill pill-day">☀ ${ms.days}d</span>
+          <span class="pill pill-night">☾ ${ms.nights}d</span>
+          <span style="font-size:13px;font-weight:500">${ms.hrs} hrs/mes</span>
+          <button class="btn-amber" onclick="openAssign(${w.id})">Cambiar turno</button>
+          <button class="btn-danger" onclick="removeWorker(${w.id})">Eliminar</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll(){ renderStats(); renderSchedule(); }
+function removeWorker(id){
+  if(!confirm('¿Eliminar este trabajador?')) return;
+  state.workers=state.workers.filter(w=>w.id!==id);
+  delete state.schedules[id];
+  saveState(); renderAll(); renderWorkers();
+}
+
+function patternPickerHTML(selectedId, which){
+  return allPatterns().map(p=>{
+    const d=p.cycle.filter(s=>s==='day').length;
+    const n=p.cycle.filter(s=>s==='night').length;
+    const f=p.cycle.filter(s=>s==='free').length;
+    return `<div class="pattern-opt ${p.id===selectedId?'selected':''}" onclick="selectPattern('${p.id}','${which}')">
+      <div class="pattern-opt-info">
+        <div class="pattern-opt-name">${p.name}</div>
+        <div class="pattern-opt-desc">${p.desc}</div>
+      </div>
+      <div class="pattern-chips">
+        ${p.cycle.length===0?'<span class="chip" style="background:var(--bg2);color:var(--txt2)">manual</span>':
+          [d>0?`<span class="chip pill-day">☀ ${d}d</span>`:'',
+           n>0?`<span class="chip pill-night">☾ ${n}d</span>`:'',
+           f>0?`<span class="chip pill-free">${f}d lib</span>`:''
+          ].join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectPattern(id,which){
+  if(which==='worker') selPatId=id; else selAssignPatId=id;
+  document.getElementById(which==='worker'?'patternPickerWorker':'patternPickerAssign').innerHTML=patternPickerHTML(id,which);
+}
+
+function openAddWorker(){
+  selPatId='none';
+  document.getElementById('wName').value='';
+  document.getElementById('patternPickerWorker').innerHTML=patternPickerHTML('none','worker');
+  document.getElementById('ovWorker').classList.add('open');
+  setTimeout(()=>document.getElementById('wName').focus(),50);
+}
+
+function addWorker(){
+  const name=document.getElementById('wName').value.trim();
+  if(!name) return;
+  const role=document.getElementById('wRole').value;
+  const parts=name.split(' ');
+  const avatar=(parts[0][0]+(parts[1]?parts[1][0]:'')).toUpperCase();
+  const id=Date.now();
+  state.workers.push({id,name,role,avatar,patternId:selPatId});
+  applyPatternToWorker(id,selPatId);
+  closeOverlay('ovWorker'); saveState(); renderAll();
+}
+
+function openAssign(wid){
+  assigningWid=wid;
+  const w=state.workers.find(x=>x.id===wid);
+  selAssignPatId=w?.patternId||'none';
+  document.getElementById('assignTitle').textContent=`Turno de ${w?.name||'trabajador'}`;
+  document.getElementById('patternPickerAssign').innerHTML=patternPickerHTML(selAssignPatId,'assign');
+  document.getElementById('ovAssign').classList.add('open');
+}
+
+function applyPattern(){
+  if(!assigningWid) return;
+  const w=state.workers.find(x=>x.id===assigningWid);
+  if(w) w.patternId=selAssignPatId;
+  applyPatternToWorker(assigningWid,selAssignPatId);
+  closeOverlay('ovAssign'); saveState(); renderAll(); renderWorkers();
+}
+
+function openPatterns(){
+  renderPatternManage(); updateCyclePreview();
+  document.getElementById('ovPatterns').classList.add('open');
+}
+
+function renderPatternManage(){
+  const customs=state.customPatterns||[];
+  let html=BUILTIN.map(p=>`<div class="pattern-row">
+    <div><div class="pr-name">${p.name}</div><div class="pr-desc">${p.desc}</div></div>
+    <span style="font-size:11px;color:var(--txt3)">predefinido</span>
+  </div>`).join('');
+  html+=customs.map(p=>`<div class="pattern-row">
+    <div><div class="pr-name">${p.name}</div><div class="pr-desc">${p.desc}</div></div>
+    <button class="btn-danger" onclick="deletePattern('${p.id}')">Eliminar</button>
+  </div>`).join('');
+  document.getElementById('patternManageList').innerHTML=html;
+}
+
+function deletePattern(id){
+  state.customPatterns=(state.customPatterns||[]).filter(p=>p.id!==id);
+  saveState(); renderPatternManage();
+}
+
+function updateCyclePreview(){
+  const d=parseInt(document.getElementById('cyDay').value)||0;
+  const f1=parseInt(document.getElementById('cyFree1').value)||0;
+  const n=parseInt(document.getElementById('cyNight').value)||0;
+  const f2=parseInt(document.getElementById('cyFree2').value)||0;
+  const tot=d+f1+n+f2;
+  const parts=[];
+  if(d>0) parts.push(`<span class="chip pill-day">☀ ${d} día</span>`);
+  if(f1>0) parts.push(`<span class="chip pill-free">${f1} libre</span>`);
+  if(n>0) parts.push(`<span class="chip pill-night">☾ ${n} noche</span>`);
+  if(f2>0) parts.push(`<span class="chip pill-free">${f2} libre</span>`);
+  const el=document.getElementById('cyclePreview');
+  if(el) el.innerHTML=tot>0?`Ciclo de ${tot} días: ${parts.join(' → ')}`:
+    '<span style="color:var(--txt3)">Configura los días arriba</span>';
+}
+
+['cyDay','cyFree1','cyNight','cyFree2'].forEach(id=>{
+  document.addEventListener('input',e=>{ if(e.target.id===id) updateCyclePreview(); });
+});
+
+function saveNewPattern(){
+  const name=document.getElementById('ptName').value.trim();
+  if(!name){ alert('Escribe un nombre para el turno'); return; }
+  const d=parseInt(document.getElementById('cyDay').value)||0;
+  const f1=parseInt(document.getElementById('cyFree1').value)||0;
+  const n=parseInt(document.getElementById('cyNight').value)||0;
+  const f2=parseInt(document.getElementById('cyFree2').value)||0;
+  if(d+f1+n+f2===0){ alert('El ciclo debe tener al menos 1 día'); return; }
+  const cycle=[...Array(d).fill('day'),...Array(f1).fill('free'),...Array(n).fill('night'),...Array(f2).fill('free')];
+  const desc=document.getElementById('ptDesc').value.trim()||
+    [d?`${d} día`:'',f1?`${f1} libre`:'',n?`${n} noche`:'',f2?`${f2} libre`:''].filter(Boolean).join(' · ');
+  if(!state.customPatterns) state.customPatterns=[];
+  state.customPatterns.push({id:'c_'+Date.now(),name,desc,cycle});
+  document.getElementById('ptName').value='';
+  document.getElementById('ptDesc').value='';
+  saveState(); renderPatternManage();
+}
+
+function closeOverlay(id){ document.getElementById(id).classList.remove('open'); }
+
+function exportCSV(){
+  const month=Math.floor(currentWeek/WPM), week=currentWeek%WPM;
+  const dayNums=getDayNumbers(month,week);
+  const mName=MONTHS_ES[BASE_MONTH+currentMonth];
+  const header=['Trabajador','Cargo','Turno',...DAYS_SHORT.map((d,i)=>`${d}${dayNums[i]?' '+dayNums[i]:''}`),'Hrs semana'].join(',');
+  const rows=state.workers.map(w=>{
+    const sch=getSchedule(w.id,month,week);
+    const hrs=sch.filter(s=>s==='day').length*(state.hrDay||9)+sch.filter(s=>s==='night').length*(state.hrNight||9);
+    return[w.name,w.role,getPattern(w.patternId||'none').name,...sch.map(s=>s==='day'?'Día':s==='night'?'Noche':'Libre'),hrs].join(',');
+  });
+  const mh='Trabajador,Cargo,Turno,Días día,Días noche,Días libres,Total hrs mes';
+  const mr=state.workers.map(w=>{
+    const ms=getMonthlyStats(w.id,currentMonth);
+    return[w.name,w.role,getPattern(w.patternId||'none').name,ms.days,ms.nights,ms.free,ms.hrs].join(',');
+  });
+  const csv=[`Horario semanal – Semana ${week+1}`,header,...rows,'',`Resumen mensual – ${mName} ${BASE_YEAR}`,mh,...mr].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`horario_sem${currentWeek+1}.csv`; a.click();
+}
+
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.overlay.open').forEach(o=>o.classList.remove('open')); });
+document.getElementById('wName').addEventListener('keydown',e=>{ if(e.key==='Enter') addWorker(); });
+
+loadState(); renderAll();
+</script>
+</body>
+</html>
