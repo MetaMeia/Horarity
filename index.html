@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Horarios</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f5f4;
+      --bg-tertiary: #eeece8;
+      --text-primary: #1a1a1a;
+      --text-secondary: #6b6b6b;
+      --border: rgba(0,0,0,0.12);
+      --border-md: rgba(0,0,0,0.22);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --day: #E6F1FB; --day-t: #0C447C; --day-b: #185FA5;
+      --night: #3C3489; --night-t: #CECBF6; --night-b: #7F77DD;
+      --free: #F1EFE8; --free-t: #5F5E5A; --free-b: #B4B2A9;
+      --purple-bg: #EEEDFE; --purple-t: #3C3489;
+      --info-bg: #E6F1FB; --info-t: #0C447C;
+      --danger-bg: #FCEBEB; --danger-t: #A32D2D;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1e1e1e;
+        --bg-secondary: #2a2a2a;
+        --bg-tertiary: #333333;
+        --text-primary: #f0f0f0;
+        --text-secondary: #a0a0a0;
+        --border: rgba(255,255,255,0.1);
+        --border-md: rgba(255,255,255,0.2);
+        --day: #0C447C; --day-t: #B5D4F4; --day-b: #378ADD;
+        --night: #EEEDFE; --night-t: #3C3489; --night-b: #7F77DD;
+        --free: #444441; --free-t: #D3D1C7; --free-b: #888780;
+        --purple-bg: #26215C; --purple-t: #CECBF6;
+        --info-bg: #042C53; --info-t: #B5D4F4;
+        --danger-bg: #501313; --danger-t: #F7C1C1;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--bg-primary);
+      border-bottom: 0.5px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .logo { font-size: 16px; font-weight: 500; color: var(--text-primary); }
+    .logo span { color: var(--purple-t); }
+
+    .header-actions { display: flex; gap: 8px; }
+
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+    }
+
+    button { cursor: pointer; font-family: inherit; font-size: 13px; }
+
+    .btn {
+      background: var(--bg-primary);
+      border: 0.5px solid var(--border-md);
+      border-radius: var(--radius-md);
+      padding: 7px 16px;
+      color: var(--text-primary);
+      transition: background 0.15s;
+    }
+    .btn:hover { background: var(--bg-secondary); }
+
+    .btn-primary {
+      background: #3C3489;
+      color: #CECBF6;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 7px 18px;
+    }
+    .btn-primary:hover { background: #534AB7; }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger-t);
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 5px 12px;
+      font-size: 12px;
+    }
+    .btn-danger:hover { opacity: 0.8; }
+
+    .save-indicator {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-saved { background: #639922; }
+    .dot-saving { background: #BA7517; }
+
+    .hrs-config {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      background: var(--bg-primary);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+    .hrs-config label { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+    .hrs-config input[type=number] {
+      width: 56px; padding: 5px 8px;
+      border: 0.5px solid var(--border-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .shift-pill {
+      font-size: 11px; font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 20px;
+    }
+    .pill-day { background: var(--day); color: var(--day-t); }
+    .pill-night { background: var(--night); color: var(--night-t); }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 1.25rem;
+    }
+    .stat-card {
+      background: var(--bg-primary);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+    .stat-val { font-size: 22px; font-weight: 500; }
+
+    .tabs {
+      display: flex;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+      background: var(--bg-primary);
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 9px;
+      font-size: 13px; color: var(--text-secondary);
+      background: transparent; border: none; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .tab.active {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .week-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 0.75rem; flex-wrap: wrap; gap: 10px;
+    }
+    .week-nav-left { display: flex; align-items: center; gap: 8px; }
+    #weekLabel { font-size: 13px; color: var(--text-secondary); min-width: 200px; text-align: center; }
+
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    .grid-wrap { overflow-x: auto; }
+    .grid-header, .grid-row {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 4px;
+      min-width: 500px;
+    }
+    .day-label { font-size: 11px; font-weight: 500; color: var(--text-secondary); text-align: center; padding: 3px 0; }
+    .cell-name { font-size: 12px; color: var(--text-secondary); padding: 3px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .shift-cell {
+      border-radius: 6px; padding: 4px 2px;
+      text-align: center; font-size: 11px; font-weight: 500;
+      cursor: pointer; border: 1.5px solid transparent;
+      min-height: 36px; display: flex; align-items: center; justify-content: center;
+      user-select: none; transition: opacity 0.12s;
+    }
+    .shift-cell:hover { opacity: 0.75; }
+    .s-day { background: var(--day); color: var(--day-t); border-color: var(--day-b); }
+    .s-night { background: var(--night); color: var(--night-t); border-color: var(--night-b); }
+    .s-free { background: var(--free); color: var(--free-t); border-color: var(--free-b); }
+
+    .grid-hint { margin-top: 8px; font-size: 11px; color: var(--text-secondary); }
+
+    .month-selector { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; }
+    .month-btn {
+      font-size: 12px; padding: 5px 14px; border-radius: 20px;
+      background: var(--bg-primary); border: 0.5px solid var(--border);
+      color: var(--text-secondary); cursor: pointer; transition: all 0.15s;
+    }
+    .month-btn.active { background: var(--purple-bg); color: var(--purple-t); border-color: #7F77DD; }
+
+    .worker-card {
+      background: var(--bg-primary);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .worker-top { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--purple-bg);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 500; color: var(--purple-t);
+      flex-shrink: 0;
+    }
+    .worker-info { flex: 1; }
+    .worker-name { font-size: 14px; font-weight: 500; color: var(--text-primary); }
+    .worker-role { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+
+    .monthly-stats {
+      display: grid; grid-template-columns: repeat(3, minmax(0,1fr));
+      gap: 8px; margin-top: 10px; padding-top: 10px;
+      border-top: 0.5px solid var(--border);
+    }
+    .ms-card { background: var(--bg-secondary); border-radius: var(--radius-md); padding: 8px 10px; }
+    .ms-label { font-size: 11px; color: var(--text-secondary); }
+    .ms-val { font-size: 17px; font-weight: 500; color: var(--text-primary); }
+    .ms-sub { font-size: 11px; color: var(--text-secondary); }
+
+    .bar-wrap { margin-top: 10px; }
+    .bar-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+    .bar-track { height: 6px; border-radius: 3px; background: var(--night); overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--day); }
+
+    .team-summary {
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-top: 1rem;
+    }
+    .team-summary-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+    .team-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+    .ts-item .ts-label { font-size: 11px; color: var(--text-secondary); }
+    .ts-item .ts-val { font-size: 20px; font-weight: 500; color: var(--text-primary); }
+
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--bg-primary);
+      border-radius: var(--radius-lg);
+      border: 0.5px solid var(--border);
+      padding: 1.5rem; width: 340px; max-width: 92vw;
+    }
+    .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 1rem; color: var(--text-primary); }
+    .form-group { margin-bottom: 12px; }
+    .form-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; display: block; }
+    .form-group input[type=text],
+    .form-group select {
+      width: 100%;
+      border-radius: var(--radius-md);
+      border: 0.5px solid var(--border-md);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: inherit; font-size: 14px;
+      padding: 8px 10px;
+    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; }
+
+    @media (max-width: 600px) {
+      .stats-row { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      header { padding: 0 1rem; }
+      main { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Horarios <span>Pro</span></div>
+  <div class="header-actions">
+    <div class="save-indicator" id="saveIndicator">
+      <span class="dot dot-saved"></span>Guardado
+    </div>
+    <button class="btn" onclick="openModal()">+ Trabajador</button>
+    <button class="btn-primary" onclick="exportCSV()">Exportar CSV</button>
+  </div>
+</header>
+
+<main>
+
+  <div class="hrs-config">
+    <span style="font-size:13px;font-weight:500;color:var(--text-primary);margin-right:4px;">Horas por turno:</span>
+    <label>
+      <span class="shift-pill pill-day">Día</span>
+      <input type="number" id="hrDay" value="9" min="1" max="14"> hrs
+    </label>
+    <label>
+      <span class="shift-pill pill-night">Noche</span>
+      <input type="number" id="hrNight" value="9" min="1" max="14"> hrs
+    </label>
+  </div>
+
+  <div class="stats-row" id="statsRow"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('schedule',this)">Horario semanal</button>
+    <button class="tab" onclick="switchTab('monthly',this)">Resumen mensual</button>
+    <button class="tab" onclick="switchTab('workers',this)">Trabajadores</button>
+  </div>
+
+  <div class="section active" id="schedule">
+    <div class="week-nav">
+      <div class="week-nav-left">
+        <button class="btn" onclick="changeWeek(-1)">‹</button>
+        <span id="weekLabel"></span>
+        <button class="btn" onclick="changeWeek(1)">›</button>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--day);border:1.5px solid var(--day-b);"></div>Día</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--night);border:1.5px solid var(--night-b);"></div>Noche</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--free);border:1.5px solid var(--free-b);"></div>Libre</div>
+      </div>
+    </div>
+    <div class="grid-wrap">
+      <div id="scheduleGrid"></div>
+    </div>
+    <div class="grid-hint">Haz clic en cualquier celda para cambiar el turno. Los cambios se guardan automáticamente.</div>
+  </div>
+
+  <div class="section" id="monthly">
+    <div class="month-selector" id="monthSelector"></div>
+    <div id="monthlyTable"></div>
+  </div>
+
+  <div class="section" id="workers">
+    <div id="workerList"></div>
+  </div>
+
+</main>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-title">Nuevo trabajador</div>
+    <div class="form-group">
+      <label class="form-label">Nombre completo</label>
+      <input type="text" id="newName" placeholder="Ej: Juan González">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Cargo</label>
+      <select id="newRole">
+        <option>Cajero</option>
+        <option>Repositor</option>
+        <option>Supervisor</option>
+        <option>Seguridad</option>
+        <option>Limpieza</option>
+        <option>Operario</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" onclick="addWorker()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const MONTHS_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const SHIFTS = ['day','night','free'];
+const SL = { day:'Día ☀', night:'Noche ☾', free:'Libre' };
+const SC = { day:'s-day', night:'s-night', free:'s-free' };
+const STORAGE_KEY = 'horarios_app_v2';
+const WEEKS_PER_MONTH = 4;
+const MONTHS_COUNT = 3;
+const BASE_MONTH = 2; // Marzo (0-indexed)
+const BASE_YEAR = 2026;
+
+let state = { workers: [], schedules: {}, hrDay: 9, hrNight: 9 };
+let currentWeek = 0;
+let currentMonth = 0;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = JSON.parse(raw);
+    else initDefault();
+  } catch(e) { initDefault(); }
+  document.getElementById('hrDay').value = state.hrDay || 9;
+  document.getElementById('hrNight').value = state.hrNight || 9;
+  document.getElementById('hrDay').addEventListener('change', saveHours);
+  document.getElementById('hrNight').addEventListener('change', saveHours);
+}
+
+function saveState() {
+  setSaving();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+  setTimeout(setSaved, 700);
+}
+
+function setSaving() {
+  document.getElementById('saveIndicator').innerHTML = '<span class="dot dot-saving"></span>Guardando...';
+}
+function setSaved() {
+  document.getElementById('saveIndicator').innerHTML = '<span class="dot dot-saved"></span>Guardado';
+}
+
+function saveHours() {
+  state.hrDay = parseInt(document.getElementById('hrDay').value) || 9;
+  state.hrNight = parseInt(document.getElementById('hrNight').value) || 9;
+  saveState(); renderAll();
+}
+
+function initDefault() {
+  state = {
+    workers: [
+      { id:1, name:'Ana García', role:'Cajero', avatar:'AG' },
+      { id:2, name:'Luis Pérez', role:'Repositor', avatar:'LP' },
+      { id:3, name:'María López', role:'Supervisor', avatar:'ML' },
+      { id:4, name:'Carlos Ruiz', role:'Seguridad', avatar:'CR' },
+    ],
+    schedules: {}, hrDay: 9, hrNight: 9
+  };
+  state.workers.forEach(w => initSchedule(w.id));
+}
+
+function initSchedule(wid) {
+  if (!state.schedules[wid]) state.schedules[wid] = {};
+  for (let m = 0; m < MONTHS_COUNT; m++) {
+    for (let w = 0; w < WEEKS_PER_MONTH; w++) {
+      const key = `${m}_${w}`;
+      if (!state.schedules[wid][key]) {
+        state.schedules[wid][key] = DAYS.map((_,i) => {
+          if (i >= 5) return 'free';
+          return Math.random() > 0.45 ? 'day' : 'night';
+        });
+      }
+    }
+  }
+}
+
+function getWeekRange(month, week) {
+  const d = new Date(BASE_YEAR, BASE_MONTH + month, 2 + week * 7);
+  const end = new Date(d); end.setDate(end.getDate() + 6);
+  const fmt = x => x.toLocaleDateString('es-CL', { day:'2-digit', month:'short' });
+  return `Sem ${week+1} · ${fmt(d)} – ${fmt(end)}`;
+}
+
+function getSchedule(wid, month, week) {
+  return state.schedules[wid]?.[`${month}_${week}`] || DAYS.map(() => 'free');
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'monthly') renderMonthly();
+  if (name === 'workers') renderWorkers();
+}
+
+function changeWeek(d) {
+  const total = MONTHS_COUNT * WEEKS_PER_MONTH;
+  currentWeek = Math.max(0, Math.min(total - 1, currentWeek + d));
+  renderAll();
+}
+
+function cycleShift(wid, day) {
+  const month = Math.floor(currentWeek / WEEKS_PER_MONTH);
+  const week = currentWeek % WEEKS_PER_MONTH;
+  const key = `${month}_${week}`;
+  if (!state.schedules[wid]) state.schedules[wid] = {};
+  if (!state.schedules[wid][key]) state.schedules[wid][key] = DAYS.map(() => 'free');
+  const cur = state.schedules[wid][key][day];
+  const idx = SHIFTS.indexOf(cur);
+  state.schedules[wid][key][day] = SHIFTS[(idx + 1) % SHIFTS.length];
+  saveState(); renderAll();
+}
+
+function getMonthlyStats(wid, month) {
+  let days = 0, nights = 0, free = 0;
+  for (let w = 0; w < WEEKS_PER_MONTH; w++) {
+    getSchedule(wid, month, w).forEach(s => {
+      if (s === 'day') days++; else if (s === 'night') nights++; else free++;
+    });
+  }
+  const hrs = days * (state.hrDay || 9) + nights * (state.hrNight || 9);
+  return { days, nights, free, hrs };
+}
+
+function renderStats() {
+  const month = Math.floor(currentWeek / WEEKS_PER_MONTH);
+  const week = currentWeek % WEEKS_PER_MONTH;
+  let td = 0, tn = 0, tf = 0;
+  state.workers.forEach(w => {
+    getSchedule(w.id, month, week).forEach(s => {
+      if (s === 'day') td++; else if (s === 'night') tn++; else tf++;
+    });
+  });
+  const th = td * (state.hrDay || 9) + tn * (state.hrNight || 9);
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Turnos día</div><div class="stat-val" style="color:var(--day-t)">${td}</div></div>
+    <div class="stat-card"><div class="stat-label">Turnos noche</div><div class="stat-val" style="color:#534AB7">${tn}</div></div>
+    <div class="stat-card"><div class="stat-label">Días libres</div><div class="stat-val" style="color:var(--free-t)">${tf}</div></div>
+    <div class="stat-card"><div class="stat-label">Horas esta semana</div><div class="stat-val">${th}</div></div>
+  `;
+}
+
+function renderSchedule() {
+  const month = Math.floor(currentWeek / WEEKS_PER_MONTH);
+  const week = currentWeek % WEEKS_PER_MONTH;
+  document.getElementById('weekLabel').textContent =
+    `${MONTHS_NAMES[BASE_MONTH + month]} · ${getWeekRange(month, week)}`;
+  const cols = `120px ${DAYS.map(() => '1fr').join(' ')}`;
+  let html = `<div class="grid-header" style="grid-template-columns:${cols};">
+    <div></div>${DAYS.map(d => `<div class="day-label">${d}</div>`).join('')}
+  </div>`;
+  state.workers.forEach(w => {
+    const sch = getSchedule(w.id, month, week);
+    html += `<div class="grid-row" style="grid-template-columns:${cols};">
+      <div class="cell-name" title="${w.name}">${w.name.split(' ')[0]}</div>
+      ${sch.map((s, i) => `<div class="shift-cell ${SC[s]}" onclick="cycleShift(${w.id},${i})">${SL[s]}</div>`).join('')}
+    </div>`;
+  });
+  document.getElementById('scheduleGrid').innerHTML = html;
+}
+
+function renderMonthly() {
+  document.getElementById('monthSelector').innerHTML =
+    MONTHS_NAMES.slice(BASE_MONTH, BASE_MONTH + MONTHS_COUNT).map((m, i) =>
+      `<button class="month-btn ${i === currentMonth ? 'active' : ''}" onclick="setMonth(${i})">${m}</button>`
+    ).join('');
+
+  const mName = MONTHS_NAMES[BASE_MONTH + currentMonth];
+  let html = `<div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">Resumen de ${mName} ${BASE_YEAR}</div>`;
+
+  state.workers.forEach(w => {
+    const ms = getMonthlyStats(w.id, currentMonth);
+    const total = ms.days + ms.nights;
+    const pct = total > 0 ? Math.round(ms.days / total * 100) : 50;
+    html += `<div class="worker-card">
+      <div class="worker-top">
+        <div class="avatar">${w.avatar}</div>
+        <div class="worker-info">
+          <div class="worker-name">${w.name}</div>
+          <div class="worker-role">${w.role}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:22px;font-weight:500;color:var(--text-primary);">${ms.hrs} hrs</div>
+          <div style="font-size:11px;color:var(--text-secondary);">${total} días trabajados</div>
+        </div>
+      </div>
+      <div class="monthly-stats">
+        <div class="ms-card">
+          <div class="ms-label">Turnos día</div>
+          <div class="ms-val" style="color:var(--day-t)">${ms.days}</div>
+          <div class="ms-sub">${ms.days * (state.hrDay||9)} hrs</div>
+        </div>
+        <div class="ms-card">
+          <div class="ms-label">Turnos noche</div>
+          <div class="ms-val" style="color:#534AB7">${ms.nights}</div>
+          <div class="ms-sub">${ms.nights * (state.hrNight||9)} hrs</div>
+        </div>
+        <div class="ms-card">
+          <div class="ms-label">Días libres</div>
+          <div class="ms-val" style="color:var(--free-t)">${ms.free}</div>
+          <div class="ms-sub">${Math.round(ms.free / 28 * 100)}% del mes</div>
+        </div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-labels"><span>Día ${pct}%</span><span>Noche ${100 - pct}%</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+  });
+
+  const totals = state.workers.reduce((acc, w) => {
+    const ms = getMonthlyStats(w.id, currentMonth);
+    acc.hrs += ms.hrs; acc.nights += ms.nights; return acc;
+  }, { hrs: 0, nights: 0 });
+  const avg = state.workers.length ? Math.round(totals.hrs / state.workers.length) : 0;
+
+  html += `<div class="team-summary">
+    <div class="team-summary-label">Totales del equipo · ${mName} ${BASE_YEAR}</div>
+    <div class="team-summary-grid">
+      <div class="ts-item"><div class="ts-label">Total hrs equipo</div><div class="ts-val">${totals.hrs}</div></div>
+      <div class="ts-item"><div class="ts-label">Promedio hrs/persona</div><div class="ts-val">${avg}</div></div>
+      <div class="ts-item"><div class="ts-label">Turnos noche totales</div><div class="ts-val">${totals.nights}</div></div>
+    </div>
+  </div>`;
+
+  document.getElementById('monthlyTable').innerHTML = html;
+}
+
+function setMonth(m) {
+  currentMonth = m;
+  renderMonthly();
+}
+
+function renderWorkers() {
+  document.getElementById('workerList').innerHTML = state.workers.map(w => {
+    const ms = getMonthlyStats(w.id, currentMonth);
+    return `<div class="worker-card">
+      <div class="worker-top">
+        <div class="avatar">${w.avatar}</div>
+        <div class="worker-info">
+          <div class="worker-name">${w.name}</div>
+          <div class="worker-role">${w.role}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="shift-pill pill-day">☀ ${ms.days} días</span>
+          <span class="shift-pill pill-night">☾ ${ms.nights} noches</span>
+          <span style="font-size:13px;font-weight:500;color:var(--text-primary);">${ms.hrs} hrs/mes</span>
+          <button class="btn-danger" onclick="removeWorker(${w.id})">Eliminar</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderStats();
+  renderSchedule();
+}
+
+function removeWorker(id) {
+  if (!confirm('¿Eliminar este trabajador?')) return;
+  state.workers = state.workers.filter(w => w.id !== id);
+  delete state.schedules[id];
+  saveState(); renderAll(); renderWorkers();
+}
+
+function openModal() {
+  document.getElementById('newName').value = '';
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('newName').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+document.getElementById('newName').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addWorker();
+});
+
+function addWorker() {
+  const name = document.getElementById('newName').value.trim();
+  if (!name) return;
+  const role = document.getElementById('newRole').value;
+  const parts = name.split(' ');
+  const avatar = (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  const id = Date.now();
+  state.workers.push({ id, name, role, avatar });
+  initSchedule(id);
+  closeModal(); saveState(); renderAll();
+}
+
+function exportCSV() {
+  const month = Math.floor(currentWeek / WEEKS_PER_MONTH);
+  const week = currentWeek % WEEKS_PER_MONTH;
+  const mName = MONTHS_NAMES[BASE_MONTH + currentMonth];
+  const header = ['Trabajador','Cargo',...DAYS,'Hrs semana'].join(',');
+  const weekRows = state.workers.map(w => {
+    const sch = getSchedule(w.id, month, week);
+    const hrs = sch.filter(s=>s==='day').length*(state.hrDay||9) + sch.filter(s=>s==='night').length*(state.hrNight||9);
+    return [w.name, w.role, ...sch.map(s => s==='day'?'Día':s==='night'?'Noche':'Libre'), hrs].join(',');
+  });
+  const monthHeader = ['Trabajador','Cargo','Días día','Días noche','Días libres','Total hrs mes'];
+  const monthRows = state.workers.map(w => {
+    const ms = getMonthlyStats(w.id, currentMonth);
+    return [w.name, w.role, ms.days, ms.nights, ms.free, ms.hrs].join(',');
+  });
+  const csv = [
+    `Horario semanal – Semana ${week+1}`,
+    header, ...weekRows, '',
+    `Resumen mensual – ${mName} ${BASE_YEAR}`,
+    monthHeader.join(','), ...monthRows
+  ].join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `horario_sem${currentWeek+1}.csv`; a.click();
+}
+
+loadState();
+renderAll();
+</script>
+</body>
+</html>
